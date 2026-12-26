@@ -41,3 +41,6 @@ Imports only point inward, and a test enforces it. Details are in [`specs/`](spe
 - Missing readings say "Not available". Estimates and demo values are labelled.
 - No music, streaks, calorie goals, purchases, tracking or network requests.
 - It is a game, not medical advice.
+
+## Play online
+https://codingxllama.github.io/rowquest/ (on an iPad, open it in Bluefy to connect a rower)
