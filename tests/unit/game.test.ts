@@ -99,6 +99,15 @@ describe('GameEngine', () => {
     expect(e.distance).toBeGreaterThan(d)
     expect(e.pauseReason).toBeNull()
   })
+  it('lets a hand steer in every mode, then gives the lane back', () => {
+    const e = new GameEngine(config({ weights: { rhythm: 1 }, obstacles: false }))
+    e.start(); run(e, 5, row)
+    expect(e.lane).toBe(1)
+    e.steer(1); run(e, 5, row)
+    expect(e.lane).toBe(2)
+    run(e, 10, row)
+    expect(e.lane).toBe(1)
+  })
   it('autopilot reaches the end with full accuracy', () => {
     const e = new GameEngine(config({ steering: 'auto' }))
     e.start(); run(e, 400, row)

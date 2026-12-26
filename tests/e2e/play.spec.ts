@@ -75,6 +75,8 @@ test('keyboard: stroke rate steers the boat, Space pauses and resumes', async ({
   await expect(main).toHaveAttribute('data-lane', '2')
   for (let i = 0; i < 8; i++) await page.keyboard.press('ArrowDown')
   await expect(main).toHaveAttribute('data-lane', '0')
+  await page.keyboard.press('ArrowRight')
+  await expect(main).toHaveAttribute('data-lane', '1')
   await page.keyboard.press('Space')
   await expect(page.getByRole('dialog', { name: 'Paused' })).toBeVisible()
   await page.keyboard.press('Space')

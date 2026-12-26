@@ -61,7 +61,7 @@ function Game({ controller }: { controller: SessionController }) {
   }
   useControls(act, panel === null)
   const read = useCallback(() => ({ engine: controller.engine, ghostAt: controller.ghostAt, strokeRate: controller.hud.getState().readings.strokeRate?.value ?? (controller.hud.getState().rowing ? 20 : 0) }), [controller])
-  const world = worldById(plan.mode.worldId), manual = plan.engine.steering === 'manual'
+  const world = worldById(plan.mode.worldId)
 
   return (
     <main className="fixed inset-0 touch-none select-none overflow-hidden" data-look={settings.play.look} data-phase={hud.phase} data-lane={hud.lane} data-progress={hud.progress.toFixed(3)}>
@@ -69,7 +69,7 @@ function Game({ controller }: { controller: SessionController }) {
       <Suspense fallback={<div className="grid h-full place-items-center"><p className="text-xl text-mist">Preparing the water…</p></div>}>
         <Stage world={world} time={plan.time} weather={plan.weather} boat={profile.boat} read={read} reduced={reduced} neon={settings.play.look === 'neon'} graphics={settings.play.graphics} />
       </Suspense>
-      {manual && hud.phase === 'rowing' && <>
+      {hud.phase === 'rowing' && !calm && <>
         <button type="button" tabIndex={-1} aria-label="Move left" className="absolute inset-y-0 left-0 w-1/2 !cursor-default outline-none" onPointerDown={() => controller.steer(-1)} />
         <button type="button" tabIndex={-1} aria-label="Move right" className="absolute inset-y-0 right-0 w-1/2 !cursor-default outline-none" onPointerDown={() => controller.steer(1)} />
       </>}
@@ -158,7 +158,7 @@ function Next({ hud, controller }: { hud: Hud; controller: SessionController }) 
   else if (m.kind === 'checkpoint') hint = 'Any lane'
   else if (move !== 0) {
     Icon = move < 0 ? ArrowLeft : ArrowRight
-    hint = steering === 'cadence' ? (move < 0 ? 'Ease your stroke rate' : 'Slightly quicker strokes') : steering === 'auto' ? 'The boat is moving over' : move < 0 ? 'Move left' : 'Move right'
+    hint = steering === 'cadence' ? (move < 0 ? 'Slower strokes to go left' : 'Quicker strokes to go right') : steering === 'auto' ? 'The boat is moving over' : move < 0 ? 'Move left' : 'Move right'
   } else if (target && rate && steering === 'manual' && !inBand(rate, target)) { Icon = rate > target.high ? ArrowDown : ArrowUp; hint = rate > target.high ? 'Ease your stroke rate' : 'Slightly quicker strokes' }
   else hint = 'You are in the lane'
   const [name, Kind] = KIND[m.kind]
@@ -173,7 +173,7 @@ function Next({ hud, controller }: { hud: Hud; controller: SessionController }) 
 }
 
 function Dash({ hud, controller, calm, pacer }: { hud: Hud; controller: SessionController; calm: boolean; pacer: boolean }) {
-  const { comfort, lanes, steering } = controller.plan.engine
+  const { lanes, steering } = controller.plan.engine, { comfort } = controller.engine
   const rate = hud.readings.strokeRate, target = hud.current?.target ?? hud.next?.target ?? null
   const aim = (hud.current ?? hud.next)?.moment.lane ?? null
   // Where stroke rate steers, being in the lane is what counts, so the tick can never contradict the hint.
@@ -228,7 +228,7 @@ function Ready({ controller, connection, onLeave }: { controller: SessionControl
     <Sheet title={plan.mode.label}>
       <p className="mb-3 text-lg">{plan.goal}</p>
       {plan.engine.scored && <p className="mb-3 text-mist">You are level {level}{best !== null && `. Your best score here is ${best.toLocaleString('en')}`}.</p>}
-      {!plan.engine.endless && plan.engine.scored && <p className="mb-4 text-mist">{{ cadence: 'Slower strokes take you left, quicker strokes take you right. All of it stays in your comfort range.', manual: 'Change lanes with the arrow keys, a tap on either side, or a controller.', auto: 'The boat finds its own lane. Just row.' }[steering]}</p>}
+      {!plan.engine.endless && plan.engine.scored && <p className="mb-4 text-mist">{{ cadence: 'Slower strokes take you left, quicker strokes take you right. After a few strokes, your own rhythm becomes the middle lane. The left and right arrow keys, or a tap on either side, also work at any time.', manual: 'Change lanes with the arrow keys, a tap on either side, or a controller.', auto: 'The boat finds its own lane. Just row.' }[steering]}</p>}
       {on ? <div className="grid gap-2.5">
         {!app.demo && <p className="rounded-xl bg-zone/15 px-4 py-3 text-lg">Take a stroke to begin.</p>}
         <Button look="primary" big autoFocus onClick={() => controller.start()}><PlayIcon aria-hidden size={22} />Start</Button>

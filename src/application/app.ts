@@ -1,6 +1,7 @@
 import { createStore, type StoreApi } from 'zustand/vanilla'
 import { DEFAULT_BOAT, type Boat } from '../content/cosmetics'
 import { HEART_RATE_MEASUREMENT, HEART_RATE_SERVICE, parseHeartRate } from '../domain/bluetooth/heartRate'
+import { quirkFor } from '../domain/bluetooth/quirks'
 import { PROTOCOLS } from '../domain/bluetooth/names'
 import type { RowerProtocol } from '../domain/bluetooth/protocol'
 import { normaliseComfort } from '../domain/game/cadence'
@@ -67,6 +68,7 @@ export class App {
       // A dedicated heart rate monitor wins over the rower's own reading.
       const f: Frame = { ...frame }
       if (this.heart.phase === 'streaming') delete f.heartRate
+      this.hub.traits = quirkFor(this.rower.store.getState().name)?.traits ?? { coarseRate: false, metresPerStroke: null }
       this.hub.push(f, source, at)
     }, 'This device does not offer rowing data that RowQuest understands. The Device Lab shows what it does offer.')
     this.heart = new DeviceConnection([heartProtocol], ports.clock, (frame, source, at) => this.hub.push(frame, source, at), 'This device does not broadcast heart rate.')

@@ -219,6 +219,15 @@ describe('playing', () => {
     // The next attempt starts there.
     expect(app.prepare({ kind: 'campaign', missionId: 'emerald-1' }).engine.progress).toBeCloseTo(app.profile!.missions['emerald-1']!.checkpoint)
   })
+  it('learns the rhythm of a real rower and makes it the middle lane', async () => {
+    await app.connectRower()
+    const c = app.prepare({ kind: 'lane', worldId: 'emerald' })
+    const sim = new SimulatedRower()
+    sim.controls = { ...sim.controls, rowing: true, style: 'steady', rate: 29 }
+    for (let i = 0; i < 300; i++) { clock.t += 100; sim.step(0.1); if (i % 5 === 0) link.send(encodeRowerData(sim.frame())); c.tick() }
+    expect(c.engine.comfort).toEqual({ low: 24, high: 34 })
+    expect(c.engine.lane).toBe(1)
+  })
   it('finishes a mission, and everything survives a restart', async () => {
     await app.connectRower()
     const c = app.prepare({ kind: 'campaign', missionId: 'emerald-1' })

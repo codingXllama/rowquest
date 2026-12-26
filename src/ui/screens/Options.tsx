@@ -58,7 +58,7 @@ export function Access() {
         </Panel>
         <Panel title="Controls">
           <table className="w-full text-left"><thead><tr className="text-mist"><th className="py-2 pr-3 font-normal">Action</th><th className="pr-3 font-normal">Keyboard</th><th className="font-normal">Controller</th></tr></thead>
-            <tbody>{[['Change lane (by hand)', '← → or A D', 'D-pad or stick'], ['Pause, resume', 'Space, P, Esc', 'Start'], ['Demo: stroke rate', '↑ ↓', 'D-pad up, down'], ['Demo: take a stroke', 'Enter', 'A'], ['Menus', 'Tab, Enter', 'D-pad, A, B']].map(r => <tr key={r[0]} className="border-t border-(--line)">{r.map((c, i) => <td key={i} className="py-2 pr-3">{c}</td>)}</tr>)}</tbody></table>
+            <tbody>{[['Change lane', '← → or A D, or a clicker', 'D-pad or stick'], ['Pause, resume', 'Space, P, Esc', 'Start'], ['Demo: stroke rate', '↑ ↓', 'D-pad up, down'], ['Demo: take a stroke', 'Enter', 'A'], ['Menus', 'Tab, Enter', 'D-pad, A, B']].map(r => <tr key={r[0]} className="border-t border-(--line)">{r.map((c, i) => <td key={i} className="py-2 pr-3">{c}</td>)}</tr>)}</tbody></table>
           <p className="mt-3 text-mist">On a touchscreen, tap the left or right side of the water. Everything else has a button.</p>
         </Panel>
       </div>

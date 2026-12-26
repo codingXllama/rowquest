@@ -47,5 +47,8 @@ createRoot(document.getElementById('root')!).render(
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator && window.isSecureContext) {
   // Offline play. Embedded previews refuse service workers, which is fine.
+  const updating = !!navigator.serviceWorker.controller
+  // A new version takes over at once, but never in the middle of a row.
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (updating && !app.store.getState().controller) location.reload() })
   navigator.serviceWorker.register('./sw.js').catch(() => undefined)
 }

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { concept2Protocol } from '../../src/domain/bluetooth/concept2'
+import { comfortAround, laneForCadence } from '../../src/domain/game/cadence'
 import { encodeRowerData, parseRowerData } from '../../src/domain/bluetooth/ftms'
 import { parseHeartRate } from '../../src/domain/bluetooth/heartRate'
 import { fromHex, toHex } from '../../src/domain/bluetooth/protocol'
-import { FrameCorrector } from '../../src/domain/bluetooth/quirks'
+import { FrameCorrector, quirkFor } from '../../src/domain/bluetooth/quirks'
 import { Q1S_PACKETS } from './q1s-recording'
 import { TelemetryHub, boatSpeed, powerFromPace } from '../../src/domain/telemetry/hub'
 
@@ -121,6 +122,7 @@ describe('TelemetryHub', () => {
 describe('a recorded Merach Q1S', () => {
   const play = (name: string, check: (hub: TelemetryHub, t: number) => void) => {
     const hub = new TelemetryHub(), corrector = new FrameCorrector(name)
+      hub.traits = quirkFor(name)?.traits ?? hub.traits
     for (const [t, hex] of Q1S_PACKETS) {
       const { frame, warnings } = parseRowerData(fromHex(hex)!)
       expect(warnings).toEqual([])
@@ -135,7 +137,9 @@ describe('a recorded Merach Q1S', () => {
       const r = hub.read(t)
       if (t > 9000 && t < 31500) {
         moved += boatSpeed(r, hub.isRowing(t)) * ((t - last) / 1000)
-        expect(r.strokeRate).toEqual({ value: 27, source: 'measured' })
+        // Counted by hand from the recording: 10 strokes in 22.8 seconds is 26.3 a minute.
+        expect(r.strokeRate!.source).toBe('estimated')
+        if (t > 14000) { expect(r.strokeRate!.value).toBeGreaterThan(22.5); expect(r.strokeRate!.value).toBeLessThan(31) }
         expect(r.power).toEqual({ value: 43, source: 'measured' })
         expect(r.resistance).toBeUndefined()
         expect(r.heartRate).toBeUndefined()
@@ -150,6 +154,24 @@ describe('a recorded Merach Q1S', () => {
   })
   it('stops within two seconds of the machine reporting rest', () => {
     play('MRK-CRYDN-D87D', (hub, t) => { if (t > 37000) expect(boatSpeed(hub.read(t), hub.isRowing(t))).toBe(0) })
+  })
+  it('gives a Q1S player every lane: slower, usual and quicker strokes can all be told apart', () => {
+    // Strokes at a steady rate, seen the way a Q1S sends them: a counter, once every 0.95 seconds.
+    const settle = (rate: number) => {
+      const hub = new TelemetryHub()
+      hub.traits = quirkFor('MRK-CRYDN-1')!.traits
+      const seen: number[] = []
+      for (let t = 0; t < 60000; t += 950) {
+        hub.push({ strokeCount: Math.floor((t / 60000) * rate), strokeRate: Math.floor(rate / 9) * 9, pace: 111 }, 'measured', t)
+        if (t > 15000) seen.push(hub.read(t).strokeRate!.value)
+      }
+      return seen
+    }
+    const comfort = comfortAround(26)
+    const share = (rate: number, lane: number) => { let now = 1; const lanes = settle(rate).map(r => (now = laneForCadence(r, now, 3, comfort))); return lanes.filter(l => l === lane).length / lanes.length }
+    expect(share(22, 0)).toBeGreaterThan(0.85)
+    expect(share(26, 1)).toBeGreaterThan(0.85)
+    expect(share(30, 2)).toBeGreaterThan(0.85)
   })
   it('finds the doubled pace by itself on an unknown machine', () => expect(play('Some Rower', () => {}).factor).toBe(2))
   it('drops the correction if a Q1S reports its pace correctly', () => {

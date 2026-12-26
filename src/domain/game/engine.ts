@@ -1,4 +1,4 @@
-import { inBand, laneBand, laneForCadence, standardDeviation } from './cadence'
+import { inBand, laneBand, laneForCadence, standardDeviation, type Range } from './cadence'
 import { layCourse, type CourseSpec, type Moment } from './course'
 import { clamp } from './random'
 
@@ -32,6 +32,7 @@ const POINTS = { glint: 100, current: 300, rhythm: 300, checkpoint: 150 }
 const GOOD = 0.6
 const FLOW_STEPS_PER_LEVEL = 4
 const BLOCK_SECONDS = 240
+const HAND_SECONDS = 12
 
 /** The whole game, without a screen. Step it with time and rowing; read its fields to draw it. */
 export class GameEngine {
@@ -53,6 +54,10 @@ export class GameEngine {
   readonly length: number
   readonly startDistance: number
   readonly config: EngineConfig
+  /** Starts as the player's setting and may be re-centred on the rhythm they actually row. */
+  comfort: Range
+  /** A lane picked by hand while something else steers holds until this active time. */
+  private handUntil = 0
   moments: Moment[]
   /** Moments already collected or passed, by id. */
   readonly resolved = new Map<number, 'done' | 'missed'>()
@@ -64,6 +69,7 @@ export class GameEngine {
 
   constructor(config: EngineConfig) {
     this.config = config
+    this.comfort = config.comfort
     this.length = config.endless ? Infinity : config.minutes * 60 * config.cruise
     this.laidTo = config.endless ? BLOCK_SECONDS * config.cruise : this.length
     this.moments = layCourse(config, 0, this.laidTo)
@@ -89,7 +95,9 @@ export class GameEngine {
   end() { if (this.phase !== 'finished') this.phase = 'ended' }
 
   steer(direction: -1 | 1) {
-    if (this.config.steering === 'manual' && this.phase === 'rowing') this.lane = clamp(this.lane + direction, 0, this.config.lanes - 1)
+    if (this.phase !== 'rowing') return
+    this.lane = clamp(this.lane + direction, 0, this.config.lanes - 1)
+    this.handUntil = this.activeTime + HAND_SECONDS
   }
 
   takeEvents(): EngineEvent[] { const e = this.events; this.events = []; return e }
@@ -100,7 +108,7 @@ export class GameEngine {
     else this.restTime += dt
 
     const target = Math.max(0, input.speed)
-    this.speed += (target - this.speed) * (1 - Math.exp(-dt / (target > this.speed ? 1.2 : 2.5)))
+    this.speed += (target - this.speed) * (1 - Math.exp(-dt / (target > this.speed ? 0.7 : 1.8)))
     if (this.speed < 0.02 && target === 0) this.speed = 0
 
     this.chooseLane(input)
@@ -117,7 +125,8 @@ export class GameEngine {
   }
 
   private chooseLane(input: EngineInput) {
-    const { steering, lanes, comfort } = this.config
+    const { steering, lanes } = this.config, { comfort } = this
+    if (steering === 'manual' || this.activeTime < this.handUntil) return
     if (steering === 'cadence' && input.rowing && input.strokeRate !== null && input.strokeRate > 0) {
       this.lane = laneForCadence(input.strokeRate, this.lane, lanes, comfort)
     } else if (steering === 'auto' || (steering === 'cadence' && input.strokeRate === null)) {
@@ -233,8 +242,7 @@ export class GameEngine {
 
   /** Stroke rate that suits the lane of a moment, when stroke rate is what steers. */
   targetFor(m: Moment) {
-    if (m.cadence) return m.cadence
-    if (m.lane === null || this.config.steering !== 'cadence') return null
-    return laneBand(m.lane, this.config.lanes, this.config.comfort)
+    if (this.config.steering === 'cadence') return m.lane === null ? null : laneBand(m.lane, this.config.lanes, this.comfort)
+    return m.cadence ?? null
   }
 }

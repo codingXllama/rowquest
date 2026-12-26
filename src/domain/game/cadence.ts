@@ -16,6 +16,12 @@ export function normaliseComfort(r: Range): Range {
 export const lanesForSteering = (lanes: LaneCount, byCadence: boolean, comfort: Range): LaneCount =>
   byCadence && (comfort.high - comfort.low) / lanes < MIN_BAND ? 3 : lanes
 
+/** The range for stroke-rate steering once the player's own rhythm is known: their usual rate is the middle lane. */
+export function comfortAround(usual: number): Range {
+  const centre = clamp(Math.round(usual), CADENCE_LIMITS.min + 5, CADENCE_LIMITS.max - 5)
+  return { low: centre - 5, high: centre + 5 }
+}
+
 export function laneBand(lane: number, lanes: number, comfort: Range): Range {
   const width = (comfort.high - comfort.low) / lanes
   return { low: comfort.low + lane * width, high: comfort.low + (lane + 1) * width }

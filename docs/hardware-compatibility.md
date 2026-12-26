@@ -17,9 +17,11 @@ Merach's manual says to connect other apps through FTMS and to look for `MRK-CRY
 
 | Value | Sent | Notes |
 |-------|------|-------|
-| Stroke rate, stroke count, average stroke rate | Yes | |
+| Stroke count | Yes, within a second | Everything live is worked out from this |
+| Stroke rate | Only 0, 9, 18, 27... and seconds late | Not used. RowQuest times the strokes itself and labels the rate estimated |
+| Average stroke rate | Yes | |
 | Distance | Yes | Counts in steps of 10 m |
-| Live pace | Yes, wrong by a factor of 2 | RowQuest corrects it, and keeps checking it against distance |
+| Live pace | Computed by the machine from that rough rate, and wrong by a factor of 2 | Not used. Estimated from timed strokes at 5 m a stroke, as the machine's distance does |
 | Average pace, power, average power, elapsed time | Yes | |
 | Resistance | Always 0 | Shown as not available |
 | Heart rate | 0 without a sensor | Connect a strap separately |

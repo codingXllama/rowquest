@@ -1,7 +1,7 @@
 import { createStore, type StoreApi } from 'zustand/vanilla'
 import { worldById } from '../content/worlds'
 import type { Moment } from '../domain/game/course'
-import type { Range } from '../domain/game/cadence'
+import { comfortAround, type Range } from '../domain/game/cadence'
 import { GameEngine, type EngineEvent, type PauseReason, type Phase } from '../domain/game/engine'
 import { awardXp } from '../domain/progression/xp'
 import { ghostDistance, Recorder } from '../domain/sessions/recorder'
@@ -63,6 +63,9 @@ export class SessionController {
   private readonly coach: Coach
   private topFlow = 1
   private nearly = false
+  private rhythm: number[] = []
+  private rhythmAt = -1
+  learned = false
   private lastStrokes: number | null = null
   private closed = false
   private readonly startedAt: number
@@ -121,7 +124,10 @@ export class SessionController {
     if (this.engine.phase === 'rowing' && !this.d.connected()) this.pause('device')
     if (this.engine.phase === 'ready' && !this.d.demo() && rowing && this.d.connected() && this.strokeTaken(readings)) this.start()
 
-    const input = { speed: boatSpeed(readings, rowing), strokeRate: readings.strokeRate?.value ?? null, rowing }
+    if (!this.learned && engineWaits(this.engine, readings)) this.learnRhythm(readings, rowing)
+    // The first strokes move the boat at once, before there is enough to measure a speed.
+    const measured = boatSpeed(readings, rowing)
+    const input = { speed: measured || (rowing ? this.engine.config.cruise * 0.7 : 0), strokeRate: readings.strokeRate?.value ?? null, rowing }
     while (dt > 0) { this.engine.step(Math.min(dt, 0.05), input); dt -= 0.05 }
 
     const { engine } = this
@@ -141,6 +147,21 @@ export class SessionController {
       void this.d.repository.saveDraft(this.result()).catch(() => undefined)
     }
     if (now - this.hudAt >= HUD_MS || engine.phase !== this.hud.getState().phase) this.refresh()
+  }
+
+  /** After about 15 seconds of real rowing, makes the player's own rate the middle lane. */
+  private learnRhythm(r: Readings, rowing: boolean) {
+    if (!rowing || this.d.demo() || !r.strokeRate || r.strokeRate.value < 10) return
+    const second = Math.floor(this.engine.activeTime)
+    if (second < 6 || second === this.rhythmAt) return
+    this.rhythmAt = second
+    this.rhythm.push(r.strokeRate.value)
+    if (this.rhythm.length < 9) return
+    const usual = [...this.rhythm].sort((a, b) => a - b)[4]!
+    this.learned = true
+    const { low, high } = this.engine.comfort
+    if (Math.abs(usual - (low + high) / 2) > 1.5 || high - low < 10) this.engine.comfort = comfortAround(usual)
+    this.say(`Your rhythm is ${Math.round(usual)}. Slower goes left, quicker goes right.`, 'info', 7)
   }
 
   private strokeTaken(r: Readings): boolean {
@@ -239,6 +260,9 @@ export class SessionController {
     return done
   }
 }
+
+/** Rhythm only matters where stroke rate steers, and is learned once in a session. */
+const engineWaits = (e: GameEngine, r: Readings) => e.phase === 'rowing' && e.config.steering === 'cadence' && !!r.strokeRate
 
 export interface Dependencies {
   hub: TelemetryHub

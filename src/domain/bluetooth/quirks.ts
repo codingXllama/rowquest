@@ -1,12 +1,15 @@
+import type { MachineTraits } from '../telemetry/hub'
 import type { Frame, Metric } from '../telemetry/types'
 
 /** Known faults in what a machine reports, matched by the name it advertises. */
-interface Quirk { match: RegExp; machine: string; paceFactor: number; notSent: Metric[]; note: string }
+interface Quirk { match: RegExp; machine: string; paceFactor: number; notSent: Metric[]; traits: MachineTraits; note: string }
 
 const QUIRKS: Quirk[] = [
   {
     match: /^MRK-CRYDN-/i, machine: 'Merach Q1S', paceFactor: 2, notSent: ['resistance'],
-    note: 'This rower reports its live pace twice as fast as its own distance shows, so RowQuest corrects it. It does not send the resistance setting.',
+    // Recorded stroke rates are only ever 0, 9, 18 or 27, seconds late, and pace is that number times 5 m a stroke.
+    traits: { coarseRate: true, metresPerStroke: 5 },
+    note: 'This rower only sends stroke rate in steps of 9 and a few seconds late, so RowQuest times your strokes itself and marks the result as estimated. It does not send the resistance setting.',
   },
 ]
 export const quirkFor = (name: string | null): Quirk | null => QUIRKS.find(q => q.match.test(name ?? '')) ?? null

@@ -6,6 +6,11 @@ const WINDOW_MS = 10000
 /** How long a machine must report zero strokes a minute before it counts as resting. */
 const ZERO_MS = 1500
 
+/** What is known about how a machine measures. */
+export interface MachineTraits { coarseRate: boolean; metresPerStroke: number | null }
+const PLAIN: MachineTraits = { coarseRate: false, metresPerStroke: null }
+const RATE_STROKES = 5
+
 interface Stored { value: number; source: Source; at: number }
 interface Point { at: number; value: number }
 
@@ -16,6 +21,7 @@ export const powerFromPace = (pace: number) => 2.8 / (pace / 500) ** 3
 
 /** Merges partial frames from several devices, expires old values and fills gaps with labelled estimates. */
 export class TelemetryHub {
+  traits: MachineTraits = PLAIN
   private stored = new Map<Metric, Stored>()
   private strokes: Point[] = []
   private distances: Point[] = []
@@ -36,6 +42,7 @@ export class TelemetryHub {
     // A first packet cannot show movement yet, so a live stroke rate is believed until the idle time has passed.
     if (this.lastProgressAt === -Infinity && (frame.strokeRate ?? 0) > 0) this.lastProgressAt = at
     for (const metric of METRICS) {
+      if (this.traits.coarseRate && (metric === 'strokeRate' || metric === 'pace')) continue
       const value = frame[metric]
       if (value !== undefined && Number.isFinite(value)) this.stored.set(metric, { value, source, at })
     }
@@ -48,7 +55,7 @@ export class TelemetryHub {
     if (last && value < last.value) points.length = 0 // the machine was reset
     const moved = last !== undefined && value > last.value
     if (!last || value !== last.value) points.push({ at, value })
-    while (points.length > 2 && points[0]!.at < at - WINDOW_MS) points.shift()
+    while (points.length > 2 && points[0]!.at < at - 16000) points.shift()
     return moved
   }
 
@@ -78,11 +85,15 @@ export class TelemetryHub {
     }
     const rowing = this.isRowing(now)
     if (!rowing && this.stored.has('strokeRate') && out.strokeRate) out.strokeRate = { ...out.strokeRate, value: 0 }
+    if (!rowing && this.traits.coarseRate && this.lastFrameAt > -Infinity && now - this.lastFrameAt < STALE_MS) out.strokeRate = { value: 0, source: 'estimated' }
     if (!rowing) { delete out.pace; delete out.power; return this.withDistance(out) }
 
     if (!out.strokeRate) {
-      const rate = this.slope(this.strokes, now)
-      if (rate !== null) out.strokeRate = { value: Math.round(rate * 60 * 2) / 2, source: 'estimated' }
+      const rate = this.strokeRate(now)
+      if (rate !== null) out.strokeRate = { value: Math.round(rate * 2) / 2, source: 'estimated' }
+    }
+    if (!out.pace && this.traits.metresPerStroke && out.strokeRate && out.strokeRate.value > 0) {
+      out.pace = { value: paceFromSpeed((out.strokeRate.value / 60) * this.traits.metresPerStroke), source: 'estimated' }
     }
     if (!out.pace) {
       const speed = this.slope(this.distances, now)
@@ -97,6 +108,21 @@ export class TelemetryHub {
   private withDistance(out: Readings): Readings {
     if (!out.distance && this.integrated > 0) out.distance = { value: this.integrated, source: 'estimated' }
     return out
+  }
+
+  /**
+   * Strokes a minute from when the last few strokes arrived. A fitted line evens out packets that come up to a
+   * second late, and a pause longer than the usual gap brings the rate down without waiting for the next stroke.
+   */
+  private strokeRate(now: number): number | null {
+    const recent = this.strokes.filter(p => now - p.at <= 16000).slice(-RATE_STROKES)
+    if (recent.length < 3) return null
+    const n = recent.length, mt = recent.reduce((a, p) => a + p.at, 0) / n, mv = recent.reduce((a, p) => a + p.value, 0) / n
+    let top = 0, bottom = 0
+    for (const p of recent) { top += (p.at - mt) * (p.value - mv); bottom += (p.at - mt) ** 2 }
+    if (bottom === 0 || recent.at(-1)!.at - recent[0]!.at < 1500) return null
+    const rate = Math.min(60, (top / bottom) * 60000), waited = now - recent.at(-1)!.at
+    return waited > (60000 / rate) * 1.35 + 1000 ? Math.min(rate, 60000 / (waited - 500)) : rate
   }
 
   private slope(points: Point[], now: number): number | null {
@@ -114,6 +140,7 @@ export class TelemetryHub {
     this.integrated = 0
     this.integratedAt = null
     this.zeroSince = null
+    this.traits = PLAIN
   }
 }
 

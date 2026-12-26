@@ -10,6 +10,10 @@ Row, and the boat moves. See what is coming, settle into the stroke rate that ta
 | **Manual** | Arrow keys, tapping a side of the screen, or a controller | Demo play, or a helper steering |
 | **Autopilot** | The boat picks the best lane itself | Beginners and accessibility |
 
+A hand always wins: arrow keys, a tap, a controller or a presentation clicker move the boat in every steering mode, and hold the lane for 12 seconds.
+
+With a real rower, about 15 seconds of rowing teach the game the player's usual rate. That becomes the middle lane, with 5 spm to either side, for the rest of the session.
+
 Bands have 0.6 spm of hysteresis so the boat does not flicker between lanes. With stroke-rate steering, five lanes fall back to three when the comfort range is too narrow for bands of at least 2 spm.
 
 ## Moments
