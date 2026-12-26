@@ -1,5 +1,5 @@
 import { createStore, type StoreApi } from 'zustand/vanilla'
-import { connectionReducer, initialConnection, RETRY_DELAYS_MS, type Connection, type ConnectionEvent } from '../domain/bluetooth/connection'
+import { connectionReducer, FIRST_TRY_DELAYS_MS, initialConnection, RETRY_DELAYS_MS, type Connection, type ConnectionEvent } from '../domain/bluetooth/connection'
 import { toHex, type RowerProtocol } from '../domain/bluetooth/protocol'
 import { FrameCorrector } from '../domain/bluetooth/quirks'
 import type { Frame, Source } from '../domain/telemetry/types'
@@ -56,9 +56,21 @@ export class DeviceConnection {
       this.store.setState({ name, simulated: link.source === 'simulated' })
       this.corrector = new FrameCorrector(name)
       this.dispatch({ type: 'picked' })
-      await this.establish(link, generation)
+      await this.firstConnection(link, generation)
     } catch (e) {
       if (generation === this.generation) this.dispatch({ type: 'error', message: explain(e) })
+    }
+  }
+
+  private async firstConnection(link: RowerLink, generation: number): Promise<void> {
+    for (const wait of [...FIRST_TRY_DELAYS_MS, null]) {
+      try { return await this.establish(link, generation) } catch (e) {
+        if (generation !== this.generation) return
+        if (wait === null || (e instanceof Error && ['SecurityError', 'NotSupportedError'].includes(e.name))) throw e
+        this.dispatch({ type: 'tryAgain' })
+        await new Promise<void>(resolve => { this.cancelRetry = this.clock.after(wait, resolve) })
+        if (generation !== this.generation) return
+      }
     }
   }
 
@@ -122,7 +134,7 @@ export class DeviceConnection {
 function explain(e: unknown): string {
   const name = e instanceof Error ? e.name : ''
   if (name === 'SecurityError') return 'The browser blocked Bluetooth on this page. Open RowQuest from https:// or http://localhost in its own tab.'
-  if (name === 'NetworkError') return 'The machine did not accept the connection. Close the maker’s own app, wake the machine and try again.'
+  if (name === 'NetworkError') return 'The machine did not answer after five tries. Its screen must be on, so pull the handle a few times first. It accepts one connection at a time, so close its own app on every phone and tablet, or turn their Bluetooth off.'
   if (name === 'NotSupportedError') return 'This browser or computer cannot use Bluetooth here.'
   return e instanceof Error && e.message ? e.message : 'The connection failed.'
 }

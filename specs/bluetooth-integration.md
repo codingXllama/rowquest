@@ -51,6 +51,7 @@ stateDiagram-v2
   connecting --> discovering: GATT connected
   discovering --> streaming: subscribed
   discovering --> failed: no supported service
+  connecting --> connecting: no answer, up to 5 tries
   connecting --> failed: error
   streaming --> reconnecting: link lost
   reconnecting --> discovering: GATT connected

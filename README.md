@@ -14,7 +14,7 @@ To use it on a phone or tablet, host the `dist` folder on any static HTTPS site.
 
 ## Status
 - Everything is playable with the demo rower: ten worlds, forty missions, six modes, levels, boathouse, history, analytics and export.
-- The Bluetooth path is tested against simulated devices. **It has not been tried with a real rowing machine yet.** The checklist is in the compatibility document.
+- Bluetooth is tested against simulated devices and a recording, and has connected to a real Merach Q1S. Its readings have not been compared with the machine's display yet; the checklist is in the compatibility document.
 - Concept2 PM5 support is experimental: its byte layout comes from third-party code.
 
 ## Develop

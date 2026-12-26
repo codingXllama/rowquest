@@ -46,7 +46,7 @@ export function Connect() {
       <div className="space-y-4">
         <SupportNotice />
         <Panel title="Rowing machine">
-          <p role="status" className="mb-1 text-lg">{PHASES[phase]}{rower.name && phase !== 'idle' ? `: ${rower.name}` : ''}{phase === 'reconnecting' ? ` (attempt ${attempt + 1} of 5)` : ''}</p>
+          <p role="status" className="mb-1 text-lg">{PHASES[phase]}{rower.name && phase !== 'idle' ? `: ${rower.name}` : ''}{phase === 'reconnecting' ? ` (attempt ${attempt + 1} of 5)` : ''}{phase === 'connecting' && attempt > 0 ? ` (try ${attempt + 1} of 5). Keep pulling the handle so the rower stays awake.` : ''}</p>
           {error && <p role="alert" className="mb-2 text-ember">{error}</p>}
           {phase === 'streaming' && rower.protocol && <p className="mb-2 text-mist">{rower.protocol.name}{rower.protocol.experimental ? '. Support for this machine is experimental, so compare the numbers with its own screen.' : ''}</p>}
           {phase === 'streaming' && quirk && <p className="mb-2 text-mist">{quirk.machine} recognised. {quirk.note}</p>}

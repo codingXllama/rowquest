@@ -16,6 +16,13 @@ import { LookChoice } from './Setup'
 
 const Stage = lazy(() => import('../scene/Stage'))
 
+/** Shown under the connect button of the start sheet. */
+function ConnectStatus() {
+  const { phase, attempt, error } = useRower(s => s.connection)
+  if (error) return <p role="alert" className="text-ember">{error}</p>
+  return phase === 'connecting' && attempt > 0 ? <p role="status">Try {attempt + 1} of 5. Keep pulling the handle so the rower stays awake.</p> : null
+}
+
 export function Play() {
   const controller = useAppState(s => s.controller)
   useEffect(() => { if (!controller) go('menu') }, [controller])
@@ -229,6 +236,7 @@ function Ready({ controller, connection, onLeave }: { controller: SessionControl
       </div> : <div className="grid gap-2.5">
         <SupportNotice />
         <Button look="primary" big onClick={() => void app.connectRower()} disabled={connection !== 'idle' && connection !== 'failed'}><Bluetooth aria-hidden size={20} />{connection === 'idle' || connection === 'failed' ? 'Connect my rower' : 'Connecting…'}</Button>
+        <ConnectStatus />
         <Button big onClick={() => void app.connectDemo()}><Gamepad2 aria-hidden size={20} />Play with the demo rower</Button>
         <Button look="quiet" onClick={() => go('connect')}><Settings2 aria-hidden size={18} />Connection help</Button>
         <Button look="quiet" onClick={onLeave}>Not now</Button>

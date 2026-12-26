@@ -1,12 +1,12 @@
 # Hardware compatibility
 
-**Status: RowQuest has not been connected to a real rowing machine yet.** Its parser has been run against packets recorded from a real Merach Q1S. Everything else comes from specifications, browser documentation and simulated devices.
+**Status: connected to one real machine, a Merach Q1S, from Chrome or Edge on Windows (26 December 2026).** The first attempt was refused and a later one worked. Its readings have not been compared with the machine's own display yet. The parser has also been run against packets recorded from another Q1S. Everything else comes from specifications, browser documentation and simulated devices.
 
 ## Rowing machines
 | Machine | Support | Notes |
 |---------|---------|-------|
 | Any rower advertising FTMS (`0x1826`) with Rower Data | Expected to work | Fields vary by maker; the Device Lab shows which arrive |
-| **Merach Q1S** (advertises as `MRK-CRYDN-xxxx`) | Expected to work, checked against a real recording | See below |
+| **Merach Q1S** (advertises as `MRK-CRYDN-xxxx`) | Connects; readings still to be compared | See below |
 | Concept2 PM5 | Experimental | Own protocol; byte layout comes from third-party code. If the monitor also offers FTMS, FTMS is used |
 | Rowers with a private app-only protocol | Not supported | Export a Device Lab report; an adapter can be written from it |
 | Machines that only send data after a control command | Not supported | RowQuest never sends commands. Starting a workout on the machine's own console usually starts the data |
@@ -23,6 +23,8 @@ Merach's manual says to connect other apps through FTMS and to look for `MRK-CRY
 | Average pace, power, average power, elapsed time | Yes | |
 | Resistance | Always 0 | Shown as not available |
 | Heart rate | 0 without a sensor | Connect a strap separately |
+
+The version with a small monitor runs on two AAA batteries, has no Bluetooth button, and switches off after 4 minutes without rowing (Merach manual). It cannot be found or connected while it is off, or while another app holds the connection.
 
 Several Q1S versions exist, so another firmware may differ. Close the MERACH app before connecting.
 

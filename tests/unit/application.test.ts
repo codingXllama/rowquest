@@ -97,6 +97,32 @@ describe('DeviceConnection', () => {
     expect(app.rower.phase).toBe('failed')
     expect(app.rower.store.getState().services).toHaveLength(1)
   })
+  it('keeps trying a machine that does not answer at first', async () => {
+    link.up = false
+    const done = app.connectRower()
+    await clock.advance(0)
+    expect(app.rower.store.getState().connection).toMatchObject({ phase: 'connecting', attempt: 1 })
+    await clock.advance(800)
+    link.up = true
+    await clock.advance(1500)
+    await done
+    expect(app.rower.phase).toBe('streaming')
+    expect(link.opens).toBe(3)
+  })
+  it('explains itself after five tries, and can be cancelled in between', async () => {
+    link.up = false
+    const done = app.connectRower()
+    for (const ms of [0, 800, 1500, 2500, 4000]) await clock.advance(ms)
+    await done
+    expect(app.rower.store.getState().connection).toMatchObject({ phase: 'failed', error: 'off' })
+    expect(link.opens).toBe(5)
+    void app.connectRower()
+    await clock.advance(0)
+    app.dropRower()
+    await clock.advance(20000)
+    expect(link.opens).toBe(6)
+    expect(app.rower.phase).toBe('idle')
+  })
   it('reconnects by itself with growing waits', async () => {
     await app.connectRower()
     expect(app.rower.phase).toBe('streaming')
