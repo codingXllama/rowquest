@@ -1,0 +1,48 @@
+@import 'tailwindcss';
+@import '@fontsource/barlow/400.css';
+@import '@fontsource/barlow/500.css';
+@import '@fontsource/barlow/600.css';
+@import '@fontsource/barlow-condensed/500.css';
+@import '@fontsource/barlow-condensed/600.css';
+@import '@fontsource/barlow-condensed/700.css';
+
+@theme {
+  --color-deep: #071a1f;
+  --color-pool: #0c282f;
+  --color-reef: #143a43;
+  --color-foam: #f0f8f5;
+  --color-mist: #b3cccb;
+  --color-sun: #ffd166;
+  --color-zone: #5fe0c8;
+  --color-ember: #ff8f70;
+  --font-sans: 'Barlow', system-ui, sans-serif;
+  --font-display: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  --breakpoint-xs: 26rem;
+}
+@custom-variant short (@media (max-height: 30rem));
+/* Tablets and larger: big enough to read from the rower's seat. */
+@custom-variant tall (@media (min-width: 46rem) and (min-height: 42rem));
+
+:root { --glass: rgb(6 24 29 / 0.74); --line: rgb(240 248 245 / 0.14); color-scheme: dark; }
+:root[data-contrast='high'] { --glass: rgb(2 10 13 / 0.96); --line: rgb(240 248 245 / 0.6); --color-mist: #e3efee; }
+
+[data-look='neon'] { --glass: rgb(3 8 20 / 0.82); --line: rgb(95 224 255 / 0.45); --color-sun: #6cecff; --color-zone: #ffb14a; --color-reef: #0b1c33; --color-deep: #030814; }
+
+html { background: var(--color-deep); }
+body { margin: 0; min-height: 100dvh; background: var(--color-deep); color: var(--color-foam); font-family: var(--font-sans); overflow-x: clip; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; overscroll-behavior: none; }
+button, label { touch-action: manipulation; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.05; text-wrap: balance; }
+button, a, input, select, textarea { font: inherit; }
+button:not(:disabled), label:has(input), select { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--color-sun); outline-offset: 3px; }
+
+@layer components {
+  .glass { background: var(--glass); border: 1px solid var(--line); border-radius: 1.1rem; }
+  .figures { font-family: var(--font-display); font-variant-numeric: tabular-nums; line-height: 0.95; }
+}
+.rise { animation: rise 0.35s ease-out both; }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+.pace-dot { animation: pace-dot var(--stroke, 3s) infinite; }
+/* A third of the stroke pushes up, two thirds return. */
+@keyframes pace-dot { 0% { bottom: 0; animation-timing-function: ease-in-out; } 34% { bottom: calc(100% - 1.1rem); animation-timing-function: ease-in-out; } 100% { bottom: 0; } }
+:root[data-motion='reduced'] * { animation: none !important; transition: none !important; }

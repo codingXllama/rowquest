@@ -1,0 +1,116 @@
+import { expect, test } from '@playwright/test'
+import { begin, demo, fakeBluetooth, open } from './helpers'
+
+declare global { interface Window { rower: { on: boolean; rowing: boolean; writes: number; drop(): void } } }
+
+test('A1 A6: the demo rower plays a mission to the end, and progress survives a reload', async ({ page }) => {
+  const errors = await begin(page, 'Amal', '?speed=15')
+  await open(page, 'world-emerald')
+  await page.getByRole('button', { name: 'Start' }).first().click()
+  await demo(page)
+  await expect(page.getByRole('heading', { name: 'Well rowed' })).toBeVisible({ timeout: 50_000 })
+  await expect(page.getByText('Off the Dock')).toBeVisible()
+  await page.getByText('Moderate').click()
+  await page.getByLabel('Notes').fill('Lovely water')
+  await page.getByLabel('Notes').blur()
+  await page.waitForTimeout(200)
+  await page.reload()
+  await expect(page.getByLabel('Notes')).toHaveValue('Lovely water')
+  await open(page, 'world-emerald')
+  await expect(page.getByRole('button', { name: 'Start' })).toHaveCount(3)
+  await expect(page.getByRole('button', { name: 'Row again' })).toBeVisible()
+  await open(page, 'history')
+  await expect(page.getByRole('button', { name: /First Water/ })).toBeVisible()
+  await open(page, 'analytics')
+  await expect(page.getByText('Minutes rowed each week')).toBeVisible()
+  expect(errors.filter(e => !/WebGL|GPU/i.test(e))).toEqual([])
+})
+
+test('A2 A3 A4: a Bluetooth rower drives the boat, drops out, comes back, and is never written to', async ({ page }) => {
+  await page.addInitScript(fakeBluetooth)
+  await begin(page, 'Amal', '')
+  await open(page, 'lab')
+  await page.getByRole('button', { name: 'Find a device' }).click()
+  await expect(page.getByText('Connected: Test Rower 3000. Receiving strokes.')).toBeVisible()
+  await expect(page.locator('[data-metric=strokeRate]')).toContainText('22')
+  await expect(page.locator('[data-metric=heartRate]')).toContainText('Not available')
+  await expect(page.locator('[data-metric=power]')).toContainText('estimated')
+  await expect(page.getByText('Rower Data')).not.toHaveCount(0)
+
+  await open(page, 'worlds-lane')
+  await page.getByRole('button', { name: /Row for about/ }).click()
+  // No button: the next stroke starts the game.
+  await expect(page.locator('main')).toHaveAttribute('data-phase', 'rowing')
+  await expect.poll(async () => Number(await page.locator('main').getAttribute('data-progress'))).toBeGreaterThan(0.01)
+  await page.evaluate(() => window.rower.drop())
+  await expect(page.getByRole('dialog', { name: 'Connection lost' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Resume' })).toBeDisabled()
+  await page.evaluate(() => { window.rower.on = true })
+  await expect(page.getByText('The rower is back')).toBeVisible({ timeout: 8000 })
+  await page.getByRole('button', { name: 'Resume' }).click()
+  await expect(page.locator('main')).toHaveAttribute('data-phase', 'rowing')
+  expect(await page.evaluate(() => window.rower.writes)).toBe(0)
+})
+
+test('A7: stopping early keeps the row, its XP and the checkpoint', async ({ page }) => {
+  await begin(page)
+  await open(page, 'world-emerald')
+  await page.getByRole('button', { name: 'Start' }).first().click()
+  await demo(page)
+  await expect.poll(async () => Number(await page.locator('main').getAttribute('data-progress')), { timeout: 30_000 }).toBeGreaterThan(0.45) // the first checkpoint is at 41 %
+  await page.getByRole('button', { name: 'Stop and save' }).click()
+  await expect(page.getByRole('heading', { name: 'Good row' })).toBeVisible()
+  await expect(page.getByText(/\+\d+ XP/)).toBeVisible()
+  await open(page, 'world-emerald')
+  await expect(page.getByRole('button', { name: /Continue from \d+ %/ })).toBeVisible()
+})
+
+test('keyboard: stroke rate steers the boat, Space pauses and resumes', async ({ page }) => {
+  await begin(page)
+  await open(page, 'worlds-lane')
+  await page.getByRole('button', { name: /Row for about/ }).click()
+  await demo(page)
+  const main = page.locator('main')
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowUp')
+  await expect(main).toHaveAttribute('data-lane', '2')
+  for (let i = 0; i < 8; i++) await page.keyboard.press('ArrowDown')
+  await expect(main).toHaveAttribute('data-lane', '0')
+  await page.keyboard.press('Space')
+  await expect(page.getByRole('dialog', { name: 'Paused' })).toBeVisible()
+  await page.keyboard.press('Space')
+  await expect(main).toHaveAttribute('data-phase', 'rowing')
+})
+
+test('ghost race, exploring, recovery and skills all start and save', async ({ page }) => {
+  await begin(page)
+  for (const [route, button] of [['worlds-explore', /Set out/], ['worlds-recovery', /Set out/], ['skills', 'Start']] as const) {
+    await open(page, route)
+    await page.getByRole('button', { name: button }).first().click()
+    if (route === 'worlds-explore') await demo(page)
+    else await page.getByRole('button', { name: 'Start', exact: true }).click()
+    await expect(page.locator('main')).toHaveAttribute('data-phase', 'rowing')
+    await page.waitForTimeout(route === 'worlds-explore' ? 7000 : 1200)
+    await page.getByRole('button', { name: 'Stop and save' }).click()
+    await expect(page).toHaveURL(/results-/)
+  }
+  await open(page, 'ghost')
+  await page.getByRole('button', { name: 'Race' }).click()
+  await page.getByRole('button', { name: 'Start', exact: true }).click()
+  await expect(page.getByText(/(Ahead of|Behind) ghost/)).toBeVisible()
+})
+
+test('the demo rower can be rowed by hand, one tap per stroke', async ({ page }) => {
+  await begin(page, 'Amal', '')
+  await open(page, 'connect')
+  await page.getByRole('button', { name: 'Use the demo rower' }).click()
+  await page.getByText('I tap each stroke').click()
+  await open(page, 'worlds-lane')
+  await page.getByRole('button', { name: /Row for about/ }).click()
+  await page.getByRole('button', { name: 'Start', exact: true }).click()
+  for (let i = 0; i < 5; i++) {
+    await (i % 2 ? page.keyboard.press('Enter') : page.getByRole('button', { name: 'Stroke' }).dispatchEvent('pointerdown'))
+    await page.waitForTimeout(1500)
+  }
+  expect(Number(await page.locator('main').getAttribute('data-progress'))).toBeGreaterThan(0.004)
+  await expect(page.locator('[data-metric=strokeRate]')).toContainText(/3\d|4\d/)
+})
