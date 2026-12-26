@@ -1,13 +1,28 @@
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
+import type { Plugin } from 'vite'
 import { defineConfig } from 'vitest/config'
 import { VitePWA } from 'vite-plugin-pwa'
+
+/**
+ * Lets the page run only its own files and contact only its own address, so injected code could neither load nor
+ * send anything out. Left out in development, which needs inline scripts, and for hosts that add their own.
+ */
+const POLICY = [
+  "default-src 'none'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "font-src 'self' data:",
+  "connect-src 'self'", "worker-src 'self'", "manifest-src 'self'", "base-uri 'none'", "form-action 'none'",
+].join('; ')
+const contentPolicy = (): Plugin => ({
+  name: 'content-policy', apply: 'build',
+  transformIndexHtml: html => (process.env.HOSTED_PREVIEW ? html : html.replace('<meta charset="utf-8" />', `<meta charset="utf-8" />\n    <meta http-equiv="Content-Security-Policy" content="${POLICY}" />\n    <meta name="referrer" content="no-referrer" />`)),
+})
 
 export default defineConfig({
   base: './',
   plugins: [
     react(),
     tailwindcss(),
+    contentPolicy(),
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: null,

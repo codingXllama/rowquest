@@ -1,7 +1,7 @@
 import { createStore, type StoreApi } from 'zustand/vanilla'
 import { connectionReducer, FIRST_TRY_DELAYS_MS, initialConnection, RETRY_DELAYS_MS, type Connection, type ConnectionEvent } from '../domain/bluetooth/connection'
 import { toHex, type RowerProtocol } from '../domain/bluetooth/protocol'
-import { FrameCorrector } from '../domain/bluetooth/quirks'
+import { FrameCorrector, quirkFor } from '../domain/bluetooth/quirks'
 import type { Frame, Source } from '../domain/telemetry/types'
 import type { Clock, Packet, RowerLink, ServiceInfo } from './ports'
 
@@ -82,6 +82,11 @@ export class DeviceConnection {
     if (generation !== this.generation) return
     this.store.setState({ services })
     const protocol = this.protocols.find(p => services.some(s => s.uuid === p.service))
+    // Windows sometimes lists a known rower without its rowing data at first. Hanging up and trying again helps.
+    if (!protocol && this.phase === 'discovering' && quirkFor(this.store.getState().name) && this.store.getState().connection.attempt < FIRST_TRY_DELAYS_MS.length) {
+      link.hangUp()
+      throw new Error('The rower did not show its rowing data.')
+    }
     if (!protocol) { this.dispatch({ type: 'error', message: this.noService }); return }
     this.store.setState({ protocol: { id: protocol.id, name: protocol.name, experimental: protocol.experimental } })
     const count = await link.subscribe(protocol.service, protocol.characteristics, p => { if (generation === this.generation) this.receive(protocol, link.source, p) })

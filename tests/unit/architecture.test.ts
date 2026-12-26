@@ -38,6 +38,10 @@ describe('architecture', () => {
   it('never writes to a Bluetooth device', () => {
     expect(all.filter(f => /writeValue|\.writeDescriptor/.test(f.text)).map(f => f.path)).toEqual([])
   })
+  it('never builds HTML or code from text, and contacts nobody', () => {
+    const risky = /dangerouslySetInnerHTML|innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function|\bfetch\(|XMLHttpRequest|WebSocket|sendBeacon|https?:\/\/(?!localhost)[a-z]/
+    expect(all.filter(f => risky.test(f.text)).map(f => f.path)).toEqual([])
+  })
   it('contains no oscillator loop, melody or media track', () => {
     expect(all.filter(f => /<audio|new Audio\(|\.mp3|\.ogg/.test(f.text)).map(f => f.path)).toEqual([])
   })

@@ -101,6 +101,8 @@ export class WebBluetoothLink implements RowerLink {
     this.listening = []
   }
 
+  hangUp(): void { this.onLost = null; this.stopListening(); this.device?.gatt?.disconnect() }
+
   close(): void {
     this.onLost = null
     this.stopListening()

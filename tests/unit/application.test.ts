@@ -34,6 +34,8 @@ class FakeLink implements RowerLink {
   async open(onLost: () => void) { this.opens++; if (!this.up) throw new Error('off'); this.lost = onLost }
   async discover() { return this.services }
   async subscribe(_s: string, _c: readonly string[], on: (p: Packet) => void) { this.packet = on; return 1 }
+  hangUp() { this.hungUp++ }
+  hungUp = 0
   close() { this.closed = true }
   send(data: DataView) { this.packet?.({ service: FTMS_SERVICE, characteristic: ROWER_DATA, data }) }
   drop() { this.up = false; this.lost?.() }
@@ -122,6 +124,18 @@ describe('DeviceConnection', () => {
     await clock.advance(20000)
     expect(link.opens).toBe(6)
     expect(app.rower.phase).toBe('idle')
+  })
+  it('tries again when Windows hides the rowing data of a known rower', async () => {
+    const real = link.services
+    link.name = 'MRK-CRYDN-0001'
+    link.services = [{ uuid: 'generic', characteristics: [] }]
+    const done = app.connectRower()
+    await clock.advance(0)
+    expect(link.hungUp).toBe(1)
+    link.services = real
+    await clock.advance(800)
+    await done
+    expect(app.rower.phase).toBe('streaming')
   })
   it('reconnects by itself with growing waits', async () => {
     await app.connectRower()

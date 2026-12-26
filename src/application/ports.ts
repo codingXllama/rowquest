@@ -16,6 +16,8 @@ export interface RowerLink {
   open(onLost: () => void): Promise<void>
   discover(): Promise<ServiceInfo[]>
   subscribe(service: string, characteristics: readonly string[], onPacket: (p: Packet) => void): Promise<number>
+  /** Drops the link but keeps the chosen device, so that open() can be tried again. */
+  hangUp(): void
   close(): void
 }
 
